@@ -1,16 +1,35 @@
-# GovData API — Open-Source Developer Starter Kit (`govdata-api-starter`)
+# GovData API — Standalone MCP Server & Developer Starter Kit (`govdata-api-starter`)
 
 [![Official Catalog](https://img.shields.io/badge/Catalog-govdata--api.com-2563eb)](https://govdata-api.com)
 [![Apify Store](https://img.shields.io/badge/Apify%20Store-10%2F10%20LIVE-00b894)](https://apify.com/govdata-api)
-[![Zero Proxy](https://img.shields.io/badge/Proxies-Zero%20Required-22c55e)](https://apify.com/govdata-api)
-[![Pricing](https://img.shields.io/badge/Pricing-%242--%245%20%2F%201k%20PPE-f59e0b)](https://govdata-api.com/#pricing)
-[![License: MIT](https://img.shields.io/badge/Starter%20Kit%20License-MIT-64748b)](./LICENSE)
+[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-com.govdata--api%2Fopen--data-7c3aed)](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.govdata-api)
+[![GovData API MCP connector](https://glama.ai/mcp/connectors/com.govdata-api/open-data/badges/score.svg)](https://glama.ai/mcp/connectors/com.govdata-api/open-data)
+[![License: MIT](https://img.shields.io/badge/License-MIT-64748b)](./LICENSE)
 
-Ready-to-run **MCP configs (Claude Desktop / Cursor / Windsurf)**, **n8n workflow blueprints**, **Python (`apify-client`)**, and **cURL** starter templates for **[GovData API](https://govdata-api.com)** — **10 live (`HTTP 200`)** lightweight (`256 MB` RAM), zero-proxy, Pay-Per-Event Apify Actors (`$2–$5 / 1,000` records) wrapping official French and European government Open Data APIs.
+Standalone **Model Context Protocol (MCP) Server** (`mcp-server/index.js` + `Dockerfile`), **n8n workflow blueprints**, **Python (`apify-client`)**, and **cURL** templates for **[GovData API](https://govdata-api.com)** — **10 live (`HTTP 200`)** lightweight (`256 MB` RAM), zero-proxy, Pay-Per-Event Apify Actors (`$2–$5 / 1,000` records) wrapping official French and European government Open Data APIs.
 
 - **Official Catalog & Docs:** https://govdata-api.com
+- **Official MCP Registry:** `com.govdata-api/open-data` ([Registry JSON](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.govdata-api) · [Glama Remote Connector](https://glama.ai/mcp/connectors/com.govdata-api/open-data))
 - **Apify Store Profile (`10/10` Live):** https://apify.com/govdata-api
 - **Support & Custom Integrations:** [support@govdata-api.com](mailto:support@govdata-api.com)
+
+---
+
+## Quick Run — Standalone Local / Docker MCP Server (11 Tools)
+
+This repository includes a self-contained Node.js stdio MCP server (`mcp-server/index.js`) with a root `Dockerfile` and `glama.json`. It exposes **11 typed MCP tools** (`list_govdata_actors` + 10 Open Data tools) and supports **two modes**:
+- **Zero-key preview mode** (no `APIFY_TOKEN` required): instant catalog discovery + live public Open Data previews (up to 5 results) on SIRENE, BODACC, BOAMP, ADEME RGE, and Qualiopi.
+- **Full Apify batch mode** (set `APIFY_TOKEN`): executes all 10 live Pay-Per-Event Apify Actors (dual INPI+SIRENE joins, DVF/BDNB, EU TED v3, DECP renewals, ADEME DPE F/G, parsed liquidators & deadlines, up to 5,000 records/run with `maxTotalChargeUsd` spend caps).
+
+```bash
+# Run locally via Node.js 20+
+npm install
+APIFY_TOKEN="apify_api_..." node mcp-server/index.js
+
+# Or run via Docker
+docker build -t govdata-api-mcp .
+docker run -i --rm -e APIFY_TOKEN="apify_api_..." govdata-api-mcp
+```
 
 ---
 
