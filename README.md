@@ -70,10 +70,17 @@ docker run -i --rm -e APIFY_TOKEN="apify_api_..." govdata-api-mcp
 
 ```text
 govdata-api-starter/
+├── mcp-server/
+│   └── index.js                                                  # Standalone Node.js MCP Server (11 typed tools, @modelcontextprotocol/sdk)
+├── Dockerfile                                                    # Reproducible Node 22 Alpine container for stdio MCP execution
+├── glama.json                                                    # Glama MCP server manifest & maintainer verification
+├── package.json                                                  # Node.js package manifest (@modelcontextprotocol/sdk + zod)
+├── package-lock.json                                             # Locked production dependency tree
+├── requirements.txt                                              # Python quickstart dependency (apify-client)
 ├── README.md
 ├── LICENSE
 ├── examples/
-│   ├── mcp-claude-cursor.json                                    # Universal MCP stdio config (all 10 live Actors)
+│   ├── mcp-claude-cursor.json                                    # Alternative hosted Apify MCP stdio bridge config
 │   ├── quickstart_sirene_bodacc.py                               # Python apify-client chain: BODACC -> SIRENE/RNE enrichment
 │   └── quickstart_curl.sh                                        # Schema-verified cURL commands for all 10 live Actors
 └── n8n-workflows/
@@ -86,11 +93,52 @@ govdata-api-starter/
 
 ## 1. Claude Desktop, Cursor & Windsurf (MCP Setup in 30 Seconds)
 
-First, grab a Personal API token (`apify_api_...`) from [Apify Console](https://console.apify.com) (**Settings -> API & Integrations**).
+### Option A — Standalone Local / Docker MCP Server (Included in `mcp-server/index.js`)
 
-### Option A — Hosted Remote MCP (Cursor, Windsurf, Antigravity, Streamable HTTP clients)
+Works out-of-the-box in **zero-key preview mode** (no token required for `list_govdata_actors`, `sirene_search_companies`, `bodacc_search_insolvencies`, `boamp_search_tenders`, `ademe_search_rge_contractors`, and `qualiopi_search_training_centers`), and unlocks full batch enrichment & dual joins across all **11 tools** (`decp_search_contracts`, `ademe_search_dpe_leads`, `eu_ted_search_tenders`, `inpi_ma_screen_smes`, `dvf_bdnb_property_sales`) when `APIFY_TOKEN` is set:
 
-No local Node.js runtime required (loads all **10 live Actors**):
+```json
+{
+  "mcpServers": {
+    "govdata-api": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/govdata-api-starter/mcp-server/index.js"
+      ],
+      "env": {
+        "APIFY_TOKEN": "YOUR_APIFY_API_TOKEN"
+      }
+    }
+  }
+}
+```
+
+Or via the included `Dockerfile`:
+
+```json
+{
+  "mcpServers": {
+    "govdata-api": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-e",
+        "APIFY_TOKEN",
+        "govdata-api-mcp"
+      ],
+      "env": {
+        "APIFY_TOKEN": "YOUR_APIFY_API_TOKEN"
+      }
+    }
+  }
+}
+```
+
+### Option B — Hosted Remote MCP (Streamable HTTP, No Local Runtime)
+
+Registered in the Official MCP Registry (`com.govdata-api/open-data`) and indexed on [Glama Remote Connectors](https://glama.ai/mcp/connectors/com.govdata-api/open-data):
 
 ```json
 {
@@ -99,29 +147,6 @@ No local Node.js runtime required (loads all **10 live Actors**):
       "url": "https://mcp.apify.com/?actors=govdata-api/bodacc-fr-insolvency-radar,govdata-api/boamp-fr-public-tenders,govdata-api/sirene-fr-company-enricher,govdata-api/decp-fr-awarded-contracts,govdata-api/ademe-fr-dpe-energy-leads,govdata-api/ademe-fr-rge-contractors,govdata-api/eu-ted-public-tenders,govdata-api/fr-ma-transmission-financials,govdata-api/fr-dvf-bdnb-property-intel,govdata-api/fr-qualiopi-training-leads",
       "headers": {
         "Authorization": "Bearer YOUR_APIFY_API_TOKEN"
-      }
-    }
-  }
-}
-```
-
-### Option B — Local `npx` Stdio Bridge (Claude Desktop, Cursor, Windsurf, Antigravity)
-
-Copy [`examples/mcp-claude-cursor.json`](./examples/mcp-claude-cursor.json) (requires Node.js 18+):
-
-```json
-{
-  "mcpServers": {
-    "govdata-api": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@apify/actors-mcp-server",
-        "--actors",
-        "govdata-api/bodacc-fr-insolvency-radar,govdata-api/boamp-fr-public-tenders,govdata-api/sirene-fr-company-enricher,govdata-api/decp-fr-awarded-contracts,govdata-api/ademe-fr-dpe-energy-leads,govdata-api/ademe-fr-rge-contractors,govdata-api/eu-ted-public-tenders,govdata-api/fr-ma-transmission-financials,govdata-api/fr-dvf-bdnb-property-intel,govdata-api/fr-qualiopi-training-leads"
-      ],
-      "env": {
-        "APIFY_TOKEN": "YOUR_APIFY_API_TOKEN"
       }
     }
   }
