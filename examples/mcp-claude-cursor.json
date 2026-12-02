@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "govdata-api": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@apify/actors-mcp-server",
+        "--actors",
+        "govdata-api/bodacc-fr-insolvency-radar,govdata-api/boamp-fr-public-tenders,govdata-api/sirene-fr-company-enricher,govdata-api/decp-fr-awarded-contracts,govdata-api/ademe-fr-dpe-energy-leads,govdata-api/ademe-fr-rge-contractors,govdata-api/eu-ted-public-tenders,govdata-api/fr-ma-transmission-financials,govdata-api/fr-dvf-bdnb-property-intel,govdata-api/fr-qualiopi-training-leads"
+      ],
+      "env": {
+        "APIFY_TOKEN": "YOUR_APIFY_API_TOKEN"
+      }
+    }
+  }
+}

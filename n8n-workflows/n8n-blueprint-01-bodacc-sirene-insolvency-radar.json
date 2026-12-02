@@ -1,0 +1,377 @@
+{
+  "name": "GovData FR — BODACC Insolvency Radar + SIRENE Enricher -> Slack / Email Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## GovData FR — BODACC Insolvency Radar + SIRENE Enricher\n\n**Live Apify Actors used (10/10 Suite LIVE · $2–$5/1k PPE):**\n- `govdata-api/bodacc-fr-insolvency-radar` (https://apify.com/govdata-api/bodacc-fr-insolvency-radar)\n- `govdata-api/sirene-fr-company-enricher` (https://apify.com/govdata-api/sirene-fr-company-enricher)\n\n### 30-second setup (n8n Cloud & Self-Hosted compatible)\n1. Create 1 **Header Auth** credential in n8n: Name=`Authorization`, Value=`Bearer apify_api_YOUR_TOKEN`, and attach it to both Apify HTTP nodes.\n2. Connect your **Slack** credential in **Send Slack Digest** (or enable **Send Email Digest** with SMTP).\n3. Adjust `departments`, `keywords`, `daysBack`, and `maxResults` in **Fetch BODACC Collective Proceedings**.\n\n### Cost control (Pay-Per-Event)\n- `maxTotalChargeUsd=2` is pre-configured on both Apify calls.\n- Typical daily run (25 notices enriched): ~$0.13 USD total ($0.076 BODACC + $0.051 SIRENE), 256 MB RAM, zero proxy.",
+        "height": 340,
+        "width": 460,
+        "color": 4
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000001",
+      "name": "Setup & Cost Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000002",
+      "name": "Weekdays 08:00 Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/govdata-api~bodacc-fr-insolvency-radar/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "memory",
+              "value": "256"
+            },
+            {
+              "name": "timeout",
+              "value": "120"
+            },
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "2"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"family\": \"collective\",\n  \"keywords\": [],\n  \"departments\": [\"75\", \"92\", \"93\", \"94\", \"69\", \"13\"],\n  \"daysBack\": 3,\n  \"excludeClosures\": true,\n  \"maxResults\": 50\n}",
+        "options": {
+          "timeout": 180000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000003",
+      "name": "Fetch BODACC Collective Proceedings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_APIFY_HEADER_AUTH_CREDENTIAL",
+          "name": "Apify API Token (Header Auth: Authorization = Bearer apify_api_...)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rawItems = $input.all().flatMap((item) =>\n  Array.isArray(item.json) ? item.json : [item.json]\n);\n\nconst noticesBySiren = {};\nconst queries = [];\n\nfor (const notice of rawItems) {\n  const siren = String(notice?.siren ?? '').replace(/\\D/g, '');\n  if (siren.length !== 9) continue;\n  if (!noticesBySiren[siren]) {\n    noticesBySiren[siren] = notice;\n    queries.push(siren);\n  }\n}\n\nif (queries.length === 0) {\n  return [];\n}\n\nreturn [\n  {\n    json: {\n      queries,\n      noticeCount: queries.length,\n      noticesBySiren,\n    },\n  },\n];"
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000004",
+      "name": "Deduplicate SIRENs for Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/govdata-api~sirene-fr-company-enricher/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "memory",
+              "value": "256"
+            },
+            {
+              "name": "timeout",
+              "value": "180"
+            },
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "2"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ queries: $json.queries }) }}",
+        "options": {
+          "timeout": 200000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000005",
+      "name": "Enrich via SIRENE & RNE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_APIFY_HEADER_AUTH_CREDENTIAL",
+          "name": "Apify API Token (Header Auth: Authorization = Bearer apify_api_...)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const enrichedRows = $input.all().flatMap((item) =>\n  Array.isArray(item.json) ? item.json : [item.json]\n);\nconst noticesBySiren =\n  $('Deduplicate SIRENs for Batch').first()?.json?.noticesBySiren ?? {};\n\nconst staffedBands = new Set([\n  '03', '11', '12', '21', '22', '31', '32', '41', '42', '51', '52', '53',\n]);\n\nconst merged = [];\n\nfor (const company of enrichedRows) {\n  const siren = String(company?.siren ?? '').trim();\n  const notice = noticesBySiren[siren];\n  if (!notice) continue;\n\n  const directorsList = Array.isArray(company.directors)\n    ? company.directors\n        .slice(0, 3)\n        .map((d) => (d.role ? `${d.name} (${d.role})` : d.name))\n        .filter(Boolean)\n        .join(', ')\n    : '';\n\n  const hasClaimDeadline = Boolean(notice.creditorClaimDeadline);\n  const hasScale =\n    ['PME', 'ETI', 'GE'].includes(String(company.companyCategory ?? '')) ||\n    (typeof company.latestRevenueEur === 'number' && company.latestRevenueEur >= 250000) ||\n    staffedBands.has(String(company.headcountBand ?? ''));\n\n  merged.push({\n    json: {\n      siren,\n      companyName: company.companyName || notice.companyName,\n      legalForm: notice.legalForm || company.legalFormCode || '',\n      nafCode: company.nafCode || '',\n      companyCategory: company.companyCategory || '',\n      headcountBand: company.headcountBand || '',\n      latestFinancialYear: company.latestFinancialYear || '',\n      latestRevenueEur: company.latestRevenueEur ?? null,\n      latestNetIncomeEur: company.latestNetIncomeEur ?? null,\n      directors: directorsList,\n      address: company.address || `${notice.postalCode} ${notice.city}`.trim(),\n      departmentCode: notice.departmentCode || company.department || '',\n      publicationDate: notice.publicationDate || '',\n      court: notice.court || '',\n      judgmentNature: notice.judgmentNature || notice.noticeType || '',\n      judgmentDate: notice.judgmentDate || '',\n      liquidatorOrAdministrator: notice.liquidatorOrAdministrator || '',\n      creditorClaimDeadline: notice.creditorClaimDeadline || '',\n      officialBodaccUrl: notice.officialUrl || '',\n      annuaireUrl: company.annuaireUrl || '',\n      pappersUrl: company.pappersUrl || '',\n      isPriority: hasClaimDeadline || hasScale,\n    },\n  });\n}\n\nreturn merged;"
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000006",
+      "name": "Join BODACC + SIRENE & Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-priority-true",
+              "leftValue": "={{ $json.isPriority }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000007",
+      "name": "Filter Priority Insolvencies",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\n\nrows.sort((a, b) => (b.latestRevenueEur ?? -1) - (a.latestRevenueEur ?? -1));\n\nconst topRows = rows.slice(0, 20);\nconst lines = topRows.map((r, idx) => {\n  const rev =\n    typeof r.latestRevenueEur === 'number'\n      ? `${Math.round(r.latestRevenueEur).toLocaleString('fr-FR')} € (${r.latestFinancialYear || 'N/A'})`\n      : 'N/A';\n  const deadline = r.creditorClaimDeadline\n    ? `Date limite créances (L.622-24): *${r.creditorClaimDeadline}*`\n    : 'Date limite créances: non applicable';\n  return [\n    `*${idx + 1}. ${r.companyName}* (SIREN \\`${r.siren}\\` | Dept ${r.departmentCode} | NAF \\`${r.nafCode || 'N/A'}\\`)`,\n    `• Procédure: ${r.judgmentNature} — ${r.court} (${r.judgmentDate || r.publicationDate})`,\n    `• Mandataire / Liquidateur: ${r.liquidatorOrAdministrator || 'Voir avis BODACC'}`,\n    `• ${deadline}`,\n    `• CA: ${rev} | Catégorie: ${r.companyCategory || 'N/A'} | Dirigeants: ${r.directors || 'N/A'}`,\n    `• Liens: <${r.officialBodaccUrl}|BODACC> · <${r.annuaireUrl}|Annuaire État> · <${r.pappersUrl}|Pappers>`,\n  ].join('\\n');\n});\n\nconst today = new Date().toISOString().slice(0, 10);\nconst slackText = [\n  `:rotating_light: *BODACC Insolvency Radar (${today}) — ${rows.length} dossier(s) prioritaire(s)*`,\n  '',\n  lines.join('\\n\\n'),\n].join('\\n');\n\nconst emailSubject = `[BODACC Radar] ${rows.length} procédure(s) collective(s) prioritaire(s) — ${today}`;\nconst emailText = slackText.replace(/\\*/g, '').replace(/<([^|>]+)\\|([^>]+)>/g, '$2 ($1)');\n\nreturn [\n  {\n    json: {\n      date: today,\n      totalPriority: rows.length,\n      slackText,\n      emailSubject,\n      emailText,\n    },\n  },\n];"
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000008",
+      "name": "Build Slack & Email Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000009",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1900,
+        140
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_SLACK_CREDENTIAL",
+          "name": "Slack Bot Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "alerts@yourdomain.com",
+        "toEmail": "risk-team@yourdomain.com",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.emailText }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-1001-4000-8000-000000000010",
+      "name": "Send Email Digest (Optional)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1900,
+        340
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Weekdays 08:00 Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch BODACC Collective Proceedings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch BODACC Collective Proceedings": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate SIRENs for Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate SIRENs for Batch": {
+      "main": [
+        [
+          {
+            "node": "Enrich via SIRENE & RNE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich via SIRENE & RNE": {
+      "main": [
+        [
+          {
+            "node": "Join BODACC + SIRENE & Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join BODACC + SIRENE & Score": {
+      "main": [
+        [
+          {
+            "node": "Filter Priority Insolvencies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Priority Insolvencies": {
+      "main": [
+        [
+          {
+            "node": "Build Slack & Email Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Slack & Email Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Email Digest (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris"
+  },
+  "active": false,
+  "versionId": "10000000-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "govdata-api"
+    },
+    {
+      "name": "bodacc"
+    },
+    {
+      "name": "sirene"
+    }
+  ]
+}
