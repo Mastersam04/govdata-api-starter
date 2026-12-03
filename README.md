@@ -45,8 +45,6 @@ docker run -i --rm -e APIFY_TOKEN="apify_api_..." govdata-api-mcp
 
 ## All 10 Live Actors (`10/10` Live — `HTTP 200`) & Public Task Examples
 
-### Wave 1 — Core France Open Data (`5/5` Live + Public Task Examples)
-
 | # | Actor (Apify Store) | Live Public Task Example | Official Government Source | Pay-Per-Event Pricing |
 |---|---|---|---|---|
 | 1 | **[BODACC Insolvency & Legal Events Radar](https://apify.com/govdata-api/bodacc-fr-insolvency-radar)** (`govdata-api/bodacc-fr-insolvency-radar`) | [Paris & IDF Liquidations](https://apify.com/govdata-api/bodacc-fr-insolvency-radar/examples/fr-bodacc-paris-idf-liquidations) | DILA / BODACC (51M+ filings) | `$0.001` start + `$0.003`/item (`$3.001 / 1k`) |
@@ -54,11 +52,6 @@ docker run -i --rm -e APIFY_TOKEN="apify_api_..." govdata-api-mcp
 | 3 | **[SIRENE & RNE Company Enricher](https://apify.com/govdata-api/sirene-fr-company-enricher)** (`govdata-api/sirene-fr-company-enricher`) | [Paris Tech Companies](https://apify.com/govdata-api/sirene-fr-company-enricher/examples/fr-sirene-paris-tech-companies) | DINUM / INSEE SIRENE + INPI RNE | `$0.001` start + `$0.002`/item (`$2.001 / 1k`) |
 | 4 | **[DECP Awarded Public Contracts & Renewals](https://apify.com/govdata-api/decp-fr-awarded-contracts)** (`govdata-api/decp-fr-awarded-contracts`) | [IT Contract Renewals](https://apify.com/govdata-api/decp-fr-awarded-contracts/examples/fr-decp-it-contract-renewals) | Ministry of Economy (DECP 2022+) | `$0.001` start + `$0.004`/item (`$4.001 / 1k`) |
 | 5 | **[ADEME DPE Energy Audit Leads (F/G)](https://apify.com/govdata-api/ademe-fr-dpe-energy-leads)** (`govdata-api/ademe-fr-dpe-energy-leads`) | [Paris F/G Thermal Sieves](https://apify.com/govdata-api/ademe-fr-dpe-energy-leads/examples/fr-ademe-dpe-fg-paris-leads) | ADEME (`dpe03existant`) | `$0.001` start + `$0.003`/item (`$3.001 / 1k`) |
-
-### Wave 2 — EU Procurement, M&A, Energy, Real Estate & Training (`5/5` Live + Public Task Examples)
-
-| # | Actor (Apify Store) | Live Public Task Example | Official Government Source | Pay-Per-Event Pricing |
-|---|---|---|---|---|
 | 6 | **[ADEME RGE Contractors & Direct Emails](https://apify.com/govdata-api/ademe-fr-rge-contractors)** (`govdata-api/ademe-fr-rge-contractors`) | [RGE Installers Direct Emails](https://apify.com/govdata-api/ademe-fr-rge-contractors/examples/fr-ademe-rge-solar-heatpump-emails) | ADEME RGE (`liste-des-entreprises-rge-2`) | `$0.001` start + `$0.003`/item (`$3.001 / 1k`) |
 | 7 | **[EU TED Public Tenders & European RFPs](https://apify.com/govdata-api/eu-ted-public-tenders)** (`govdata-api/eu-ted-public-tenders`) | [EU Open IT & Cloud Tenders](https://apify.com/govdata-api/eu-ted-public-tenders/examples/eu-ted-open-it-cloud-tenders) | Publications Office of the EU (TED Search API v3) | `$0.001` start + `$0.0025`/item (`$2.501 / 1k`) |
 | 8 | **[France M&A & SME Financials Screener](https://apify.com/govdata-api/fr-ma-transmission-financials)** (`govdata-api/fr-ma-transmission-financials`) | [Profitable SMEs Founders 58+](https://apify.com/govdata-api/fr-ma-transmission-financials/examples/fr-ma-profitable-smes-founders-58-plus) | INPI BCE (6.81M filings) + SIRENE/RNE | `$0.002` start + `$0.005`/item (`$5.002 / 1k`) |
@@ -198,7 +191,7 @@ All three JSON files in [`n8n-workflows/`](./n8n-workflows/) are ready to import
 
 | Blueprint | Schedule | Actors Used | Destination |
 |---|---|---|---|
-| [`n8n-blueprint-01-bodacc-sirene-insolvency-radar.json`](./n8n-workflows/n8n-blueprint-01-bodacc-sirene-insolvency-radar.json) | Weekdays 08:00 `Europe/Paris` | `bodacc-fr-insolvency-radar` + `sirene-fr-company-enricher` | Slack webhook & optional SMTP email digest |
+| [`n8n-blueprint-01-bodacc-sirene-insolvency-radar.json`](./n8n-workflows/n8n-blueprint-01-bodacc-sirene-insolvency-radar.json) | Weekdays 08:00 `Europe/Paris` | `bodacc-fr-insolvency-radar` + `sirene-fr-company-enricher` | Slack channel digest & optional SMTP email |
 | [`n8n-blueprint-02-decp-public-contract-renewals.json`](./n8n-workflows/n8n-blueprint-02-decp-public-contract-renewals.json) | Mondays 08:30 `Europe/Paris` | `decp-fr-awarded-contracts` + `sirene-fr-company-enricher` | Google Sheets upsert (`contractId`) & optional Notion DB |
 | [`n8n-blueprint-03-ademe-dpe-fg-renovation-leads.json`](./n8n-workflows/n8n-blueprint-03-ademe-dpe-fg-renovation-leads.json) | Daily 07:30 `Europe/Paris` | `ademe-fr-dpe-energy-leads` | Airtable upsert (`dpeNumber`) & optional HOT-lead CRM webhook |
 

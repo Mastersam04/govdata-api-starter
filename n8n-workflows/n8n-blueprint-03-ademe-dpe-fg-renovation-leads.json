@@ -3,24 +3,24 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Capture Geocoded ADEME DPE F and G Renovation Leads\n\n### How it works\n\n1. Runs every morning at 07:30 (Europe/Paris) to capture newly issued French thermal-sieve energy audits.\n2. Calls `govdata-api/ademe-fr-dpe-energy-leads` (official ADEME `dpe03existant`, zero proxy, 256 MB RAM) for detached houses (`maison`) graded **F or G** with floor area >= 90 m2.\n3. Keeps properties heated by oil (`Fioul`) or gas (`Gaz`) with a verified street address.\n4. Splits GPS `geopoint` into numeric `latitude`/`longitude` and scores renovation urgency (`HOT`, `WARM`, or `STANDARD`).\n5. Upserts every lead into Airtable keyed by `dpeNumber` to prevent duplicates and routes `HOT` leads to an optional CRM webhook.\n\n### Setup steps\n\n- [ ] Create one n8n **Header Auth** credential (`Name: Authorization`, `Value: Bearer apify_api_YOUR_TOKEN`) and attach it to **Fetch Recent ADEME DPE Leads**.\n- [ ] Connect your **Airtable** credential, replace `REPLACE_WITH_AIRTABLE_BASE_ID`, and ensure your `DPE_Renovation_Leads` table has a `dpeNumber` column.\n- [ ] Optionally replace the placeholder URL and enable **Send Optional CRM Webhook** for instant `HOT` lead alerts.\n- [ ] Run a manual test; the Apify call includes a hard `maxTotalChargeUsd=2.5` cap (~$0.30 for 100 geocoded DPE records at $3.001/1k).\n\n### Customization\n\n- Edit `departments`, `postalCodes`, `dpeGrades`, or set `heatingFuel` to `\"Fioul\"` in **Fetch Recent ADEME DPE Leads** to filter oil boilers upstream.\n- Adjust scoring weights in **Score Urgency and Parse Geopoint**.\n- Actors & catalog: [govdata-api.com](https://govdata-api.com) · [Apify Store](https://apify.com/govdata-api).",
-        "height": 1024,
-        "width": 576
+        "content": "## Capture Geocoded ADEME DPE F and G Renovation Leads\n\n### How it works\n\n1. Runs daily at 07:30 (Europe/Paris) to capture newly issued French thermal-sieve energy audits.\n2. Calls `govdata-api/ademe-fr-dpe-energy-leads` (ADEME `dpe03existant`, zero proxy) for detached houses (`maison`) graded **F or G** (>= 90 m2).\n3. Keeps oil (`Fioul`) or gas (`Gaz`) properties with a verified street address.\n4. Parses GPS `geopoint` into `latitude`/`longitude` and scores renovation urgency (`HOT`, `WARM`, or `STANDARD`).\n5. Upserts leads into Airtable keyed by `dpeNumber` and routes `HOT` leads to an optional CRM webhook.\n\n### Setup steps\n\n- [ ] Create one n8n **Header Auth** credential (`Authorization: Bearer apify_api_YOUR_TOKEN`) and attach it to **Fetch Recent ADEME DPE Leads**.\n- [ ] Connect **Airtable**, replace `REPLACE_WITH_AIRTABLE_BASE_ID`, and point to `DPE_Renovation_Leads` with a `dpeNumber` column.\n- [ ] Optionally replace the placeholder URL and enable **Send Optional CRM Webhook** for `HOT` alerts.\n- [ ] Run a manual test (`maxTotalChargeUsd=2.5` cap; ~$0.30 for 100 DPE leads at $3.001/1k).\n\n### Customization\n\n- Edit `departments`, `postalCodes`, `dpeGrades`, or set `heatingFuel` to `\"Fioul\"` in **Fetch Recent ADEME DPE Leads**.\n- Catalog & Actors: [govdata-api.com](https://govdata-api.com) · [Apify Store](https://apify.com/govdata-api).",
+        "height": 880,
+        "width": 592
       },
       "id": "c3d4e5f6-3001-4000-8000-000000000001",
       "name": "Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -512,
+        -592,
         32
       ]
     },
     {
       "parameters": {
         "content": "## 1. Fetch recent ADEME DPE leads\n\nRuns daily at 07:30 (Europe/Paris) and fetches the newest official ADEME DPE F and G certificates for detached houses (>= 90 m2).",
-        "height": 400,
-        "width": 416,
+        "height": 416,
+        "width": 448,
         "color": 7
       },
       "id": "c3d4e5f6-3001-4000-8000-000000000011",
@@ -28,15 +28,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        144,
+        80,
         112
       ]
     },
     {
       "parameters": {
-        "content": "## 2. Filter fuel and score urgency\n\nKeeps oil (Fioul) or gas (Gaz) houses with verified addresses, parses GPS coordinates, and assigns a HOT, WARM, or STANDARD urgency tier.",
-        "height": 400,
-        "width": 416,
+        "content": "## 2. Filter fuel and score urgency\n\nKeeps oil (Fioul) or gas (Gaz) houses with verified addresses, parses GPS coordinates, and assigns HOT, WARM, or STANDARD urgency.",
+        "height": 416,
+        "width": 448,
         "color": 7
       },
       "id": "c3d4e5f6-3001-4000-8000-000000000012",
@@ -44,15 +44,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        624,
+        592,
         112
       ]
     },
     {
       "parameters": {
-        "content": "## 3. Upsert to Airtable and route leads\n\nUpserts every lead into Airtable keyed by `dpeNumber` to avoid duplicates, and routes HOT leads to an optional CRM webhook (disabled by default).",
-        "height": 576,
-        "width": 464,
+        "content": "## 3. Upsert to Airtable and route leads\n\nUpserts every lead into Airtable keyed by `dpeNumber` and routes HOT leads to an optional CRM webhook (disabled by default).",
+        "height": 592,
+        "width": 480,
         "color": 7
       },
       "id": "c3d4e5f6-3001-4000-8000-000000000013",
@@ -80,7 +80,7 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        192,
+        144,
         336
       ]
     },
@@ -128,7 +128,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        416,
+        368,
         336
       ],
       "credentials": {
@@ -186,7 +186,7 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        672,
+        656,
         336
       ]
     },
@@ -200,7 +200,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        896,
+        880,
         336
       ]
     },
@@ -234,7 +234,13 @@
       "position": [
         1168,
         256
-      ]
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "REPLACE_WITH_AIRTABLE_CREDENTIAL",
+          "name": "Airtable Personal Access Token"
+        }
+      }
     },
     {
       "parameters": {
@@ -367,7 +373,7 @@
     "timezone": "Europe/Paris"
   },
   "active": false,
-  "versionId": "30000000-0000-4000-8000-000000000002",
+  "versionId": "30000000-0000-4000-8000-000000000003",
   "meta": {
     "templateCredsSetupCompleted": false
   },
