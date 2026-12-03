@@ -1,0 +1,57 @@
+{
+  "mode": "free_preview",
+  "note": "Pass Authorization: Bearer <APIFY_TOKEN> for direct emails/phones & SIRET deduplication ($3.001/1k).",
+  "count": 5,
+  "items": [
+    {
+      "siret": "89804121500010",
+      "companyName": "ONE ART STUDIO",
+      "domain": "Architecte",
+      "city": "PARIS",
+      "postalCode": "75015",
+      "hasDirectEmail": true,
+      "hasDirectPhone": true,
+      "validUntil": "2099-01-01"
+    },
+    {
+      "siret": "89347499900016",
+      "companyName": "ALESSIA ASSORGIA ARCHITECTURE",
+      "domain": "Architecte",
+      "city": "PARIS",
+      "postalCode": "75007",
+      "hasDirectEmail": true,
+      "hasDirectPhone": true,
+      "validUntil": "2099-01-01"
+    },
+    {
+      "siret": "50133003900022",
+      "companyName": "PUECH & SAVOY ARCHITECTES",
+      "domain": "Architecte",
+      "city": "PARIS",
+      "postalCode": "75019",
+      "hasDirectEmail": true,
+      "hasDirectPhone": false,
+      "validUntil": "2099-01-01"
+    },
+    {
+      "siret": "88096497800022",
+      "companyName": "COMPOSITION, ATELIER D'ARCHITECTURE",
+      "domain": "Architecte",
+      "city": "PARIS",
+      "postalCode": "75014",
+      "hasDirectEmail": true,
+      "hasDirectPhone": true,
+      "validUntil": "2099-01-01"
+    },
+    {
+      "siret": "53140849000021",
+      "companyName": "WAO",
+      "domain": "Architecte",
+      "city": "PARIS",
+      "postalCode": "75010",
+      "hasDirectEmail": true,
+      "hasDirectPhone": true,
+      "validUntil": "2099-01-01"
+    }
+  ]
+}

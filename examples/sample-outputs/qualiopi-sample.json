@@ -1,0 +1,73 @@
+{
+  "mode": "free_preview",
+  "note": "Pass Authorization: Bearer <APIFY_TOKEN> for full Qualiopi filters & trainee counts ($3.001/1k).",
+  "count": 5,
+  "items": [
+    {
+      "nda": "11756597175",
+      "siren": "803608389",
+      "name": "COORPACADEMY FRANCE",
+      "city": "PARIS 09",
+      "postalCode": 75009,
+      "department": "75",
+      "qualiopiAF": "true",
+      "certifications": [
+        "Actions de formations"
+      ],
+      "traineesCount": 426616
+    },
+    {
+      "nda": "11756729075",
+      "siren": "852749837",
+      "name": "REMIXT",
+      "city": "PARIS 10",
+      "postalCode": 75010,
+      "department": "75",
+      "qualiopiAF": "true",
+      "certifications": [
+        "Actions de formations"
+      ],
+      "traineesCount": 114533
+    },
+    {
+      "nda": "11755666775",
+      "siren": "602062481",
+      "name": "GENERALI VIE",
+      "city": "PARIS 09",
+      "postalCode": 75009,
+      "department": "75",
+      "qualiopiAF": "true",
+      "certifications": [
+        "Actions de formations"
+      ],
+      "traineesCount": 104169
+    },
+    {
+      "nda": "11751111675",
+      "siren": "338812571",
+      "name": "CNCC SERVICES",
+      "city": "PARIS 14",
+      "postalCode": 75014,
+      "department": "75",
+      "qualiopiAF": "true",
+      "certifications": [
+        "Actions de formations"
+      ],
+      "traineesCount": 72887
+    },
+    {
+      "nda": "11756556875",
+      "siren": "911148369",
+      "name": "STUDI",
+      "city": "PARIS 11",
+      "postalCode": 75011,
+      "department": "75",
+      "qualiopiAF": "true",
+      "certifications": [
+        "Actions de formations",
+        "Actions de formations par apprentissage"
+      ],
+      "traineesCount": 67835
+    }
+  ]
+}

@@ -4,6 +4,8 @@
 [![Apify Store](https://img.shields.io/badge/Apify%20Store-10%2F10%20LIVE-00b894)](https://apify.com/govdata-api)
 [![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-com.govdata--api%2Fopen--data-7c3aed)](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.govdata-api)
 [![GovData API MCP connector](https://glama.ai/mcp/connectors/com.govdata-api/open-data/badges/score.svg)](https://glama.ai/mcp/connectors/com.govdata-api/open-data)
+[![Serverdex MCP](https://img.shields.io/badge/Serverdex-MCP%20Server-0ea5e9)](https://serverdex.io/server/com-govdata-api-open-data)
+[![mcptry](https://img.shields.io/badge/mcptry-Live%20Remote%20MCP-10b981)](https://mcptry.com/server/com.govdata-api/open-data)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b)](./LICENSE)
 
 Standalone **Model Context Protocol (MCP) Server** (`mcp-server/index.js` + `Dockerfile`), **n8n workflow blueprints**, **Python (`apify-client`)**, and **cURL** templates for **[GovData API](https://govdata-api.com)** — **10 live (`HTTP 200`)** lightweight (`256 MB` RAM), zero-proxy, Pay-Per-Event Apify Actors (`$2–$5 / 1,000` records) wrapping official French and European government Open Data APIs.
@@ -68,6 +70,7 @@ govdata-api-starter/
 │   └── index.js                                                  # Standalone Node.js MCP Server (11 typed tools, @modelcontextprotocol/sdk)
 ├── Dockerfile                                                    # Reproducible Node 22 Alpine container for stdio MCP execution
 ├── glama.json                                                    # Glama MCP server manifest & maintainer verification
+├── server.json                                                   # Official MCP Registry manifest (schema 2025-12-11, icons + remote URL)
 ├── package.json                                                  # Node.js package manifest (@modelcontextprotocol/sdk + zod)
 ├── package-lock.json                                             # Locked production dependency tree
 ├── requirements.txt                                              # Python quickstart dependency (apify-client)
@@ -76,7 +79,8 @@ govdata-api-starter/
 ├── examples/
 │   ├── mcp-claude-cursor.json                                    # Alternative hosted Apify MCP stdio bridge config
 │   ├── quickstart_sirene_bodacc.py                               # Python apify-client chain: BODACC -> SIRENE/RNE enrichment
-│   └── quickstart_curl.sh                                        # Schema-verified cURL commands for all 10 live Actors
+│   ├── quickstart_curl.sh                                        # Schema-verified cURL commands for all 10 live Actors
+│   └── sample-outputs/                                           # Real zero-key live JSON preview outputs (SIRENE, BODACC, BOAMP, ADEME RGE, Qualiopi)
 └── n8n-workflows/
     ├── n8n-blueprint-01-bodacc-sirene-insolvency-radar.json      # BODACC + SIRENE -> Slack / Email digest
     ├── n8n-blueprint-02-decp-public-contract-renewals.json       # DECP 6–12m renewals + SIRENE -> Google Sheets / Notion

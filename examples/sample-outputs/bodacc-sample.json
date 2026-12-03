@@ -1,0 +1,17 @@
+{
+  "mode": "free_preview",
+  "note": "Pass Authorization: Bearer <APIFY_TOKEN> for parsed liquidators & +2m creditorClaimDeadline ($3.001/1k).",
+  "count": 1,
+  "items": [
+    {
+      "id": "A202602323688",
+      "publicationDate": "2026-12-03",
+      "family": "Procédures collectives",
+      "companyName": "APPROSTORE",
+      "department": "75",
+      "city": "Paris",
+      "court": "Greffe du Tribunal des Activités Economiques de Paris",
+      "officialUrl": "https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:A202602323688"
+    }
+  ]
+}

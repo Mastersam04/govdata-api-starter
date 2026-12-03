@@ -1,0 +1,21 @@
+{
+  "mode": "free_preview",
+  "note": "Pass Authorization: Bearer <APIFY_TOKEN> for open-deadline filtering & daysRemaining ($3.001/1k).",
+  "count": 1,
+  "items": [
+    {
+      "idweb": "26-116341",
+      "title": "Travaux de démolition partielle ou totale du patrimoine bâti communautaire",
+      "buyer": "Communauté d'Agglomération Sophia Antipolis",
+      "publicationDate": "2026-12-03",
+      "deadline": "2027-01-06T10:00:00+00:00",
+      "department": [
+        "6",
+        "83",
+        "13",
+        "75"
+      ],
+      "url": "https://www.boamp.fr/pages/avis/?q=idweb:26-116341"
+    }
+  ]
+}

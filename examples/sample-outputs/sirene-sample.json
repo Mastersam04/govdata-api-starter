@@ -1,0 +1,19 @@
+{
+  "mode": "free_preview",
+  "note": "Pass Authorization: Bearer <APIFY_TOKEN> for full batch enrichment up to 2,000 items ($2.001/1k).",
+  "count": 1,
+  "items": [
+    {
+      "siren": "794598813",
+      "companyName": "DOCTOLIB",
+      "legalForm": "5710",
+      "nafCode": "62.01Z",
+      "category": "ETI",
+      "diffusionStatus": "O",
+      "city": "LEVALLOIS-PERRET",
+      "postalCode": "92300",
+      "department": "92",
+      "directorsCount": 3
+    }
+  ]
+}

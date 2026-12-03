@@ -16,6 +16,8 @@
     "mcp-server/",
     "examples/",
     "n8n-workflows/",
+    "server.json",
+    "glama.json",
     "README.md",
     "LICENSE"
   ],
