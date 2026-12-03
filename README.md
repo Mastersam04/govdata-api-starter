@@ -5,7 +5,7 @@
 [![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-com.govdata--api%2Fopen--data-7c3aed)](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.govdata-api)
 [![GovData API MCP connector](https://glama.ai/mcp/connectors/com.govdata-api/open-data/badges/score.svg)](https://glama.ai/mcp/connectors/com.govdata-api/open-data)
 [![Serverdex MCP](https://img.shields.io/badge/Serverdex-MCP%20Server-0ea5e9)](https://serverdex.io/server/com-govdata-api-open-data)
-[![mcptry](https://img.shields.io/badge/mcptry-Live%20Remote%20MCP-10b981)](https://mcptry.com/server/com.govdata-api/open-data)
+[![mcptry](https://img.shields.io/badge/mcptry-Live%20Remote%20MCP-10b981)](https://mcptry.com/servers/com.govdata-api/open-data)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b)](./LICENSE)
 
 Standalone **Model Context Protocol (MCP) Server** (`mcp-server/index.js` + `Dockerfile`), **n8n workflow blueprints**, **Python (`apify-client`)**, and **cURL** templates for **[GovData API](https://govdata-api.com)** — **10 live (`HTTP 200`)** lightweight (`256 MB` RAM), zero-proxy, Pay-Per-Event Apify Actors (`$2–$5 / 1,000` records) wrapping official French and European government Open Data APIs.
