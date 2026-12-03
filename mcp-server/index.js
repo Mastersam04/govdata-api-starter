@@ -162,13 +162,99 @@ async function fetchJson(url) {
     signal: AbortSignal.timeout(20000),
   });
   if (!resp.ok) {
-    throw new Error(`Upstream Open Data API HTTP ${resp.status}`);
+    const snippet = await resp.text().catch(() => '');
+    const err = new Error(`Upstream Open Data API HTTP ${resp.status}${snippet ? `: ${snippet.slice(0, 200)}` : ''}`);
+    err.status = resp.status;
+    throw err;
   }
   return resp.json();
 }
 
 function sanitizeOds(val) {
   return String(val ?? '').replace(/["\\]/g, '').trim();
+}
+
+function normalizeText(val) {
+  return String(val ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function escapeLucenePhrase(val) {
+  return String(val ?? '').replace(/([\\"])/g, '\\$1');
+}
+
+const ADEME_RGE_DOMAIN_AGG = 'https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/values_agg?field=domaine&agg_size=100';
+let cachedRgeDomains = null;
+let cachedRgeDomainsAt = 0;
+
+async function resolveRgeDomains(rawDomains) {
+  if (!rawDomains.length) return { exactDomains: [], fallbackQueries: [] };
+  const normalizedReqs = rawDomains.map(normalizeText).filter(Boolean);
+  if (!normalizedReqs.length) return { exactDomains: [], fallbackQueries: [] };
+  try {
+    const now = Date.now();
+    if (!cachedRgeDomains || now - cachedRgeDomainsAt > 3600000) {
+      const agg = await fetchJson(ADEME_RGE_DOMAIN_AGG);
+      cachedRgeDomains = (agg.aggs || []).map((a) => String(a.value || '').trim()).filter(Boolean);
+      cachedRgeDomainsAt = now;
+    }
+    const exactSet = new Set();
+    const fallbackQueries = [];
+    for (const reqNorm of normalizedReqs) {
+      const expandedTerms = [reqNorm];
+      if (reqNorm === 'pac') expandedTerms.push('pompe a chaleur');
+      if (reqNorm === 'pv' || reqNorm === 'solaire') expandedTerms.push('photovoltaique', 'solaire');
+      if (reqNorm === 'ite' || reqNorm === 'iti') expandedTerms.push('isolation');
+      let matched = false;
+      for (const official of cachedRgeDomains) {
+        const offNorm = normalizeText(official);
+        if (expandedTerms.some((term) => offNorm.includes(term))) {
+          exactSet.add(official);
+          matched = true;
+        }
+      }
+      if (!matched) fallbackQueries.push(reqNorm);
+    }
+    return { exactDomains: [...exactSet], fallbackQueries };
+  } catch {
+    return { exactDomains: [], fallbackQueries: normalizedReqs };
+  }
+}
+
+async function searchSireneViaOpendatasoftFallback({ q, naf, dept, onlyActive, limit }) {
+  const clauses = ['etablissementsiege="oui"'];
+  if (onlyActive) clauses.push('etatadministratifunitelegale="Active"');
+  if (naf) clauses.push(`activiteprincipaleunitelegale="${sanitizeOds(naf)}"`);
+  if (dept) clauses.push(`startswith(codecommuneetablissement,"${sanitizeOds(dept)}")`);
+  if (q) {
+    const digits = q.replace(/\s+/g, '');
+    if (/^\d{9}$/.test(digits)) {
+      clauses.push(`siren="${digits}"`);
+    } else if (/^\d{14}$/.test(digits)) {
+      clauses.push(`siret="${digits}"`);
+    } else {
+      clauses.push(`search(denominationunitelegale,"${sanitizeOds(q)}")`);
+    }
+  }
+  const u = `https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/economicref-france-sirene-v3/records?limit=${limit}&where=${encodeURIComponent(clauses.join(' AND '))}`;
+  const d = await fetchJson(u);
+  return (d.results || []).map((r) => {
+    const personName = [r.prenom1unitelegale, r.nomunitelegale].filter(Boolean).join(' ').trim();
+    const companyName = String(r.denominationunitelegale || r.denominationusuelle1unitelegale || personName || `SIREN ${r.siren || ''}`).trim();
+    const comm = String(r.codecommuneetablissement || '');
+    const depDerived = comm.startsWith('97') || comm.startsWith('98') ? comm.slice(0, 3) : comm.slice(0, 2);
+    return {
+      siren: r.siren || null,
+      companyName,
+      legalForm: r.categoriejuridiqueunitelegale || null,
+      nafCode: r.activiteprincipaleunitelegale || null,
+      category: r.categorieentreprise || null,
+      diffusionStatus: r.statutdiffusionunitelegale || null,
+      city: r.libellecommuneetablissement || null,
+      postalCode: r.codepostaletablissement || null,
+      department: depDerived || null,
+      directorsCount: 0,
+    };
+  });
 }
 
 function normalizeDeptPadded(raw) {
@@ -255,6 +341,7 @@ server.tool(
         diffusionStatus: c.statut_diffusion,
         city: c.siege?.libelle_commune || null,
         postalCode: c.siege?.code_postal || null,
+        department: c.siege?.departement || null,
         directorsCount: Array.isArray(c.dirigeants) ? c.dirigeants.length : 0,
       });
 
@@ -273,11 +360,24 @@ server.tool(
           if (naf) params.set('activite_principale', naf);
           if (dept) params.set('departement', dept);
           if (args.onlyActive) params.set('etat_administratif', 'A');
-          const data = await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${params.toString()}`);
-          const first = (data.results || [])[0];
-          if (first && (!expectedSiren || String(first.siren ?? '').trim() === expectedSiren) && !seen.has(first.siren)) {
-            seen.add(first.siren);
-            items.push(mapItem(first));
+          try {
+            const data = await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${params.toString()}`);
+            const first = (data.results || [])[0];
+            if (first && (!expectedSiren || String(first.siren ?? '').trim() === expectedSiren) && !seen.has(first.siren)) {
+              seen.add(first.siren);
+              items.push(mapItem(first));
+            }
+          } catch (err) {
+            if (err && (err.status === 429 || err.status >= 500)) {
+              const fb = await searchSireneViaOpendatasoftFallback({ q: qItem, naf, dept, onlyActive: args.onlyActive, limit: 1 });
+              const first = fb[0];
+              if (first && (!expectedSiren || String(first.siren ?? '').trim() === expectedSiren) && !seen.has(first.siren)) {
+                seen.add(first.siren);
+                items.push(first);
+              }
+            } else {
+              throw err;
+            }
           }
         }
         return jsonResponse({
@@ -288,16 +388,25 @@ server.tool(
         });
       }
 
-      const q = args.searchQuery || '';
+      const q = (args.searchQuery || '').trim();
+      const effectiveQ = (!q && !naf && !dept) ? 'Mistral AI' : q;
       const params = new URLSearchParams();
-      if (q) params.set('q', q);
+      if (effectiveQ) params.set('q', effectiveQ);
       if (naf) params.set('activite_principale', naf);
       if (dept) params.set('departement', dept);
       if (args.onlyActive) params.set('etat_administratif', 'A');
       params.set('per_page', String(maxPreview));
-      if (!q && !naf && !dept) params.set('q', 'Mistral AI');
-      const data = await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${params.toString()}`);
-      const items = (data.results || []).map(mapItem);
+      let items;
+      try {
+        const data = await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${params.toString()}`);
+        items = (data.results || []).map(mapItem);
+      } catch (err) {
+        if (err && (err.status === 429 || err.status >= 500)) {
+          items = await searchSireneViaOpendatasoftFallback({ q: effectiveQ, naf, dept, onlyActive: args.onlyActive, limit: maxPreview });
+        } else {
+          throw err;
+        }
+      }
       return jsonResponse({
         mode: 'free_preview',
         note: 'Set APIFY_TOKEN for bulk SIREN enrichment, full RNE director parsing, financial ratios, and up to 2,000 results ($2.001/1k).',
@@ -409,7 +518,7 @@ server.tool(
       }
       const kws = (args.keywords || []).map(sanitizeOds).filter(Boolean);
       if (kws.length) {
-        clauses.push(`(${kws.map((k) => `(search(objet,"${k}") OR search(nomacheteur,"${k}"))`).join(' OR ')})`);
+        clauses.push(`(${kws.map((k) => `(search(objet,"${k}") OR search(nomacheteur,"${k}") OR search(descripteur_libelle,"${k}"))`).join(' OR ')})`);
       }
       const where = clauses.length ? `&where=${encodeURIComponent(clauses.join(' AND '))}` : '';
       const data = await fetchJson(`https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records?limit=${limit}&order_by=${encodeURIComponent('dateparution DESC, idweb ASC')}${where}`);
@@ -524,26 +633,18 @@ server.tool(
         qsParts.push(`lien_date_fin:[${new Date().toISOString().slice(0, 10)} TO *]`);
       }
       const rawDomains = (args.domains || []).map((d) => String(d || '').trim()).filter(Boolean);
+      let qParam = '';
       if (rawDomains.length) {
-        const domClauses = [];
-        for (const rawDom of rawDomains) {
-          const norm = rawDom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-          const expanded =
-            norm === 'pac'
-              ? ['pompe', 'chaleur']
-              : norm === 'pv' || norm === 'solaire'
-                ? ['photovoltaique']
-                : norm.split(/\s+/).map((t) => t.replace(/[^a-z0-9]/g, '')).filter((t) => t.length >= 2);
-          if (expanded.length) {
-            domClauses.push(
-              `(${expanded.map((t) => `(domaine:*${t}* OR meta_domaine:*${t}* OR nom_qualification:*${t}*)`).join(' AND ')})`,
-            );
-          }
+        const { exactDomains, fallbackQueries } = await resolveRgeDomains(rawDomains);
+        if (exactDomains.length) {
+          qsParts.push(`(${exactDomains.map((dom) => `domaine:"${escapeLucenePhrase(dom)}"`).join(' OR ')})`);
         }
-        if (domClauses.length) qsParts.push(`(${domClauses.join(' OR ')})`);
+        if (fallbackQueries.length && !exactDomains.length) {
+          qParam = `&q=${encodeURIComponent(fallbackQueries.join(' '))}`;
+        }
       }
       const qsParam = qsParts.length ? `&qs=${encodeURIComponent(qsParts.join(' AND '))}` : '';
-      const data = await fetchJson(`https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines?size=${size}${qsParam}`);
+      const data = await fetchJson(`https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines?size=${size}${qsParam}${qParam}`);
       const items = (data.results || []).map((r) => ({
         siret: r.siret,
         companyName: r.nom_entreprise,
@@ -682,7 +783,7 @@ server.tool(
       if (args.certificationTypes?.length) {
         clauses.push(`(${args.certificationTypes.map((c) => `${certMap[c]}="true"`).join(' OR ')})`);
       } else if (args.onlyQualiopiCertified) {
-        clauses.push(`certifications_actionsdeformation="true"`);
+        clauses.push('certifications is not null');
       }
       const depts = (args.departments || []).map(normalizeDeptPadded).filter(Boolean);
       if (depts.length) {
@@ -705,6 +806,7 @@ server.tool(
         postalCode: r.adressephysiqueorganismeformation_codepostal,
         department: r.dep_code,
         qualiopiAF: r.certifications_actionsdeformation,
+        certifications: Array.isArray(r.certifications) ? r.certifications : [],
         traineesCount: r.informationsdeclarees_nbstagiaires,
       }));
       return jsonResponse({
