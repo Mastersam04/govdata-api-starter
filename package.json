@@ -12,6 +12,24 @@
   "bin": {
     "govdata-api-mcp": "./mcp-server/index.js"
   },
+  "files": [
+    "mcp-server/",
+    "examples/",
+    "n8n-workflows/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "govdata",
+    "france",
+    "open-data",
+    "sirene",
+    "bodacc",
+    "boamp",
+    "apify"
+  ],
   "scripts": {
     "start": "node mcp-server/index.js"
   },
