@@ -206,7 +206,7 @@ All three JSON files in [`n8n-workflows/`](./n8n-workflows/) are ready to import
 
 1. Download or clone this repository and import any `.json` file from `n8n-workflows/` in n8n.
 2. Create one native **Header Auth** credential in n8n (`Name: Authorization`, `Value: Bearer apify_api_...`) and attach it to the Apify HTTP Request nodes (plus your Slack / Google Sheets / Airtable credentials for your chosen blueprint — zero `$env` variables required).
-3. Review the sticky note inside each workflow to customize `departments`, `keywords`, `cpvPrefix`, or `maxTotalChargeUsd`.
+3. Review the yellow overview sticky note (`How it works`, `Setup steps`, `Customization`) and per-stage section sticky notes inside each workflow to customize `departments`, `keywords`, `cpvPrefix`, or `maxTotalChargeUsd`.
 
 ---
 

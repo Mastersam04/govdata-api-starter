@@ -1,20 +1,83 @@
 {
-  "name": "GovData FR — DECP IT Contract Renewals (6-12 Months) + SIRENE -> Google Sheets & Notion",
+  "name": "Track Expiring French Public IT Contracts via DECP and SIRENE to Google Sheets",
   "nodes": [
     {
       "parameters": {
-        "content": "## GovData FR — Pre-RFP Public IT Contract Renewals (6-12 Months)\n\n**Live Apify Actors used (10/10 Suite LIVE · $2–$5/1k PPE):**\n- `govdata-api/decp-fr-awarded-contracts` (https://apify.com/govdata-api/decp-fr-awarded-contracts)\n- `govdata-api/sirene-fr-company-enricher` (https://apify.com/govdata-api/sirene-fr-company-enricher)\n\n### Strategy\n1. Queries official French Ministry of Economy DECP 2022+ (`decp-2022-marches-valides`) contracts (`cpvPrefix: \"72\"` = IT services, >= 50k EUR, expiring within 12 months).\n2. Filters strictly on the **6-12 month renewal window** (`180 <= daysUntilExpiration <= 372`) — right when public buyers prepare their next RFP.\n3. Enriches every incumbent supplier (`winnerSiren1`) via SIRENE/RNE (revenue, headcount, directors).\n4. Upserts sorted rows (highest value first) into **Google Sheets** (or enable **Export to Notion Database**).\n\n### Setup (n8n Cloud & Self-Hosted compatible)\n- Create 1 **Header Auth** credential in n8n: Name=`Authorization`, Value=`Bearer apify_api_YOUR_TOKEN`, and attach it to both Apify HTTP nodes.\n- Connect your Google Sheets credential & pick your spreadsheet/tab (matching column: `contractId`).\n- PPE cost cap: `maxTotalChargeUsd=3` (DECP) + `2` (SIRENE) (~$0.52 for 100 contracts + 60 unique incumbents).",
-        "height": 380,
-        "width": 470,
-        "color": 5
+        "content": "## Track Expiring French Public IT Contracts via DECP and SIRENE\n\n### How it works\n\n1. Runs every Monday at 08:30 (Europe/Paris) to spot public IT contracts 6 to 12 months before renewal.\n2. Calls `govdata-api/decp-fr-awarded-contracts` (official French Ministry of Economy DECP 2022+ `decp-2022-marches-valides`, zero proxy) for CPV 72 contracts >= 50k EUR expiring within 12 months.\n3. Filters strictly on `180 <= daysUntilExpiration <= 372` with a valid `winnerSiren1` and extracts unique incumbent SIRENs.\n4. Batch-enriches incumbents via `govdata-api/sirene-fr-company-enricher` (revenue, net income, headcount band, directors) and sorts contracts by value descending.\n5. Upserts rows into Google Sheets keyed by `contractId`, with an optional Notion database export ready to enable.\n\n### Setup steps\n\n- [ ] Create one n8n **Header Auth** credential (`Name: Authorization`, `Value: Bearer apify_api_YOUR_TOKEN`) and attach it to both Apify HTTP Request nodes.\n- [ ] Connect your **Google Sheets** credential, replace `REPLACE_WITH_GOOGLE_SHEET_ID`, and create a `DECP_Renewals` tab with a `contractId` column.\n- [ ] Optionally connect **Notion**, set `REPLACE_WITH_NOTION_DATABASE_ID`, and enable **Export Optional Notion Page**.\n- [ ] Run a manual test; both Apify calls include hard spend caps (`maxTotalChargeUsd=3` DECP + `2` SIRENE; ~$0.52 for 100 contracts and 60 unique incumbents at $4.001/1k and $2.001/1k).\n\n### Customization\n\n- Change `cpvPrefix` (e.g. `45` construction, `79` consulting), `keywords`, `departments`, or `minAmountEur` in **Fetch Expiring DECP IT Contracts**.\n- Actors & catalog: [govdata-api.com](https://govdata-api.com) · [Apify Store](https://apify.com/govdata-api).",
+        "height": 1040,
+        "width": 576
       },
       "id": "b2c3d4e5-2001-4000-8000-000000000001",
-      "name": "Pre-RFP Strategy & Setup",
+      "name": "Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        180,
-        -160
+        -512,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Fetch expiring DECP contracts\n\nRuns every Monday at 08:30 (Europe/Paris) and queries official DECP 2022+ IT contracts (CPV 72, >= 50k EUR) expiring within 12 months.",
+        "height": 400,
+        "width": 416,
+        "color": 7
+      },
+      "id": "b2c3d4e5-2001-4000-8000-000000000011",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        144,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Filter 6-12 month pre-RFP window\n\nKeeps contracts with 180 to 372 days left until expiration and a valid incumbent SIREN, then deduplicates SIRENs for batch enrichment.",
+        "height": 400,
+        "width": 416,
+        "color": 7
+      },
+      "id": "b2c3d4e5-2001-4000-8000-000000000012",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        624,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Enrich incumbents via SIRENE\n\nBatch-enriches every unique incumbent supplier via SIRENE/RNE (revenue, net income, headcount, directors) and sorts contracts by value.",
+        "height": 400,
+        "width": 416,
+        "color": 7
+      },
+      "id": "b2c3d4e5-2001-4000-8000-000000000013",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Upsert pipeline to Sheets\n\nUpserts rows into Google Sheets keyed by `contractId` to prevent duplicates. Includes an optional Notion database node (disabled by default).",
+        "height": 576,
+        "width": 416,
+        "color": 7
+      },
+      "id": "b2c3d4e5-2001-4000-8000-000000000014",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1584,
+        32
       ]
     },
     {
@@ -29,12 +92,12 @@
         }
       },
       "id": "b2c3d4e5-2001-4000-8000-000000000002",
-      "name": "Weekly Monday 08:30 Trigger",
+      "name": "Weekly Monday Morning Trigger",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        200,
-        300
+        192,
+        336
       ]
     },
     {
@@ -77,17 +140,17 @@
         "genericAuthType": "httpHeaderAuth"
       },
       "id": "b2c3d4e5-2001-4000-8000-000000000003",
-      "name": "Fetch DECP IT Contracts Expiring <= 12m",
+      "name": "Fetch Expiring DECP IT Contracts",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        440,
-        300
+        416,
+        336
       ],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_APIFY_HEADER_AUTH_CREDENTIAL",
-          "name": "Apify API Token (Header Auth: Authorization = Bearer apify_api_...)"
+          "name": "Apify API Token (Header Auth)"
         }
       }
     },
@@ -135,12 +198,12 @@
         "options": {}
       },
       "id": "b2c3d4e5-2001-4000-8000-000000000004",
-      "name": "Keep 6-12 Month Renewal Window",
+      "name": "Filter 6 to 12 Month Renewal Window",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        680,
-        300
+        672,
+        336
       ]
     },
     {
@@ -153,8 +216,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        920,
-        300
+        896,
+        336
       ]
     },
     {
@@ -201,13 +264,13 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1160,
-        300
+        1152,
+        336
       ],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_APIFY_HEADER_AUTH_CREDENTIAL",
-          "name": "Apify API Token (Header Auth: Authorization = Bearer apify_api_...)"
+          "name": "Apify API Token (Header Auth)"
         }
       }
     },
@@ -217,12 +280,12 @@
         "jsCode": "const companies = $input.all().flatMap((item) =>\n  Array.isArray(item.json) ? item.json : [item.json]\n);\nconst contracts =\n  $('Extract Unique Incumbent SIRENs').first()?.json?.contracts ?? [];\n\nconst companyBySiren = {};\nfor (const co of companies) {\n  if (co?.siren) {\n    companyBySiren[String(co.siren)] = co;\n  }\n}\n\nconst output = contracts.map((c) => {\n  const incumbent = companyBySiren[String(c.winnerSiren1)] ?? {};\n  const directors = Array.isArray(incumbent.directors)\n    ? incumbent.directors\n        .slice(0, 3)\n        .map((d) => (d.role ? `${d.name} (${d.role})` : d.name))\n        .filter(Boolean)\n        .join(', ')\n    : '';\n  const buyerSiren = String(c.buyerSiren || '');\n  const buyerName = String(c.buyerName || (buyerSiren ? `SIREN ${buyerSiren}` : 'Public Buyer'));\n\n  return {\n    contractId: String(c.id || ''),\n    buyerName,\n    buyerSiren,\n    buyerAnnuaireUrl: String(c.buyerAnnuaireUrl || (buyerSiren ? `https://annuaire-entreprises.data.gouv.fr/entreprise/${buyerSiren}` : '')),\n    subject: String(c.subject || ''),\n    amountEur: c.amountEur ?? null,\n    durationMonths: c.durationMonths ?? null,\n    notificationDate: String(c.notificationDate || ''),\n    estimatedEndDate: String(c.estimatedEndDate || ''),\n    daysUntilExpiration: c.daysUntilExpiration ?? null,\n    cpvCode: String(c.cpvCode || ''),\n    procedure: String(c.procedure || ''),\n    bidsReceived: c.bidsReceived ?? null,\n    locationCode: String(c.locationCode || ''),\n    locationType: String(c.locationType || ''),\n    locationName: String(c.locationName || ''),\n    incumbentSiren: String(c.winnerSiren1 || ''),\n    incumbentName: String(incumbent.companyName || incumbent.legalName || ''),\n    incumbentNafCode: String(incumbent.nafCode || ''),\n    incumbentCategory: String(incumbent.companyCategory || ''),\n    incumbentHeadcountBand: String(incumbent.headcountBand || ''),\n    incumbentCity: String(incumbent.city || ''),\n    incumbentFinancialYear: String(incumbent.latestFinancialYear || ''),\n    incumbentRevenueEur: incumbent.latestRevenueEur ?? null,\n    incumbentNetIncomeEur: incumbent.latestNetIncomeEur ?? null,\n    incumbentDirectors: directors,\n    winnerAnnuaireUrl: String(incumbent.annuaireUrl || c.winnerAnnuaireUrl || ''),\n    incumbentPappersUrl: String(incumbent.pappersUrl || ''),\n  };\n});\n\noutput.sort((a, b) => (b.amountEur ?? 0) - (a.amountEur ?? 0));\n\nreturn output.map((row) => ({ json: row }));"
       },
       "id": "b2c3d4e5-2001-4000-8000-000000000007",
-      "name": "Join Contracts + Incumbent Intel",
+      "name": "Join Contracts with Incumbent Data",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1400,
-        300
+        1376,
+        336
       ]
     },
     {
@@ -249,12 +312,12 @@
         "options": {}
       },
       "id": "b2c3d4e5-2001-4000-8000-000000000008",
-      "name": "Upsert into Google Sheets",
+      "name": "Upsert Rows in Google Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1660,
-        200
+        1712,
+        256
       ]
     },
     {
@@ -294,40 +357,40 @@
         "options": {}
       },
       "id": "b2c3d4e5-2001-4000-8000-000000000009",
-      "name": "Export to Notion Database (Optional)",
+      "name": "Export Optional Notion Page",
       "type": "n8n-nodes-base.notion",
       "typeVersion": 2.2,
       "position": [
-        1660,
-        400
+        1712,
+        432
       ],
       "disabled": true
     }
   ],
   "connections": {
-    "Weekly Monday 08:30 Trigger": {
+    "Weekly Monday Morning Trigger": {
       "main": [
         [
           {
-            "node": "Fetch DECP IT Contracts Expiring <= 12m",
+            "node": "Fetch Expiring DECP IT Contracts",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Fetch DECP IT Contracts Expiring <= 12m": {
+    "Fetch Expiring DECP IT Contracts": {
       "main": [
         [
           {
-            "node": "Keep 6-12 Month Renewal Window",
+            "node": "Filter 6 to 12 Month Renewal Window",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Keep 6-12 Month Renewal Window": {
+    "Filter 6 to 12 Month Renewal Window": {
       "main": [
         [
           {
@@ -353,23 +416,23 @@
       "main": [
         [
           {
-            "node": "Join Contracts + Incumbent Intel",
+            "node": "Join Contracts with Incumbent Data",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Join Contracts + Incumbent Intel": {
+    "Join Contracts with Incumbent Data": {
       "main": [
         [
           {
-            "node": "Upsert into Google Sheets",
+            "node": "Upsert Rows in Google Sheets",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Export to Notion Database (Optional)",
+            "node": "Export Optional Notion Page",
             "type": "main",
             "index": 0
           }
@@ -383,7 +446,7 @@
     "timezone": "Europe/Paris"
   },
   "active": false,
-  "versionId": "20000000-0000-4000-8000-000000000001",
+  "versionId": "20000000-0000-4000-8000-000000000002",
   "meta": {
     "templateCredsSetupCompleted": false
   },
