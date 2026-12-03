@@ -15,7 +15,13 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 
-const USER_AGENT = 'govdata-api-mcp-server/1.0.0 (+https://govdata-api.com)';
+const USER_AGENT = 'govdata-api-mcp-server/1.1.0 (+https://govdata-api.com)';
+const TOOL_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+};
 
 const CATALOG = [
   {
@@ -45,7 +51,7 @@ const CATALOG = [
   {
     tool: 'decp_search_contracts',
     actor: 'govdata-api/decp-fr-awarded-contracts',
-    source: 'French Ministry of Economy DECP v3',
+    source: 'French Ministry of Economy DECP 2022+ (decp-2022-marches-valides)',
     pricingPer1kUsd: 4.001,
     previewWithoutToken: false,
     storeUrl: 'https://apify.com/govdata-api/decp-fr-awarded-contracts',
@@ -161,9 +167,42 @@ async function fetchJson(url) {
   return resp.json();
 }
 
+function sanitizeOds(val) {
+  return String(val ?? '').replace(/["\\]/g, '').trim();
+}
+
+function normalizeDeptPadded(raw) {
+  const cleaned = sanitizeOds(raw).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  if (!cleaned) return '';
+  if (cleaned === '02A') return '2A';
+  if (cleaned === '02B') return '2B';
+  if (/^[1-9]$/.test(cleaned)) return `0${cleaned}`;
+  return cleaned;
+}
+
+function normalizeDeptBoamp(raw) {
+  const padded = normalizeDeptPadded(raw);
+  if (!padded) return '';
+  if (/^0[1-9]$/.test(padded)) return padded.slice(1);
+  return padded;
+}
+
+function normalizeNaf(raw) {
+  const cleaned = String(raw ?? '').replace(/[^0-9A-Za-z.]/g, '').toUpperCase().trim();
+  if (!cleaned) return '';
+  if (/^\d{4}[A-Z]$/.test(cleaned)) return `${cleaned.slice(0, 2)}.${cleaned.slice(2)}`;
+  return cleaned;
+}
+
+function isoDateDaysAgo(days) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
 const server = new McpServer({
   name: 'govdata-api-mcp-server',
-  version: '1.0.0',
+  version: '1.1.0',
 });
 
 // 0. Catalog discovery tool (zero token required)
@@ -171,10 +210,12 @@ server.tool(
   'list_govdata_actors',
   'List all 10 live France & EU Government Open Data tools, upstream public sources, Pay-Per-Event pricing, and whether zero-key preview mode is supported.',
   {},
+  TOOL_ANNOTATIONS,
   async () => {
     return jsonResponse({
       publisher: 'govdata-api (Independent publisher — not affiliated with any government agency)',
       catalogUrl: 'https://govdata-api.com',
+      mcpEndpoint: 'https://govdata-api.com/mcp',
       apifyProfileUrl: 'https://apify.com/govdata-api',
       apifyTokenConfigured: Boolean(getApifyToken()),
       actors: CATALOG,
@@ -195,22 +236,17 @@ server.tool(
     maxResults: z.number().int().min(1).max(2000).default(10).describe('Maximum results to return (capped at 5 in no-token preview mode).'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(0.5).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (getApifyToken()) {
         const { maxTotalChargeUsd, ...actorInput } = args;
         return jsonResponse(await runApifyActor('sirene-fr-company-enricher', actorInput, maxTotalChargeUsd));
       }
-      const q = args.searchQuery || (args.queries && args.queries[0]) || '';
-      const params = new URLSearchParams();
-      if (q) params.set('q', q);
-      if (args.nafCode) params.set('activite_principale', args.nafCode);
-      if (args.department) params.set('departement', args.department);
-      if (args.onlyActive) params.set('etat_administratif', 'A');
-      params.set('per_page', String(Math.min(args.maxResults, 5)));
-      if (!q && !args.nafCode && !args.department) params.set('q', 'Mistral AI');
-      const data = await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${params.toString()}`);
-      const items = (data.results || []).map((c) => ({
+      const maxPreview = Math.min(args.maxResults, 5);
+      const naf = args.nafCode ? normalizeNaf(args.nafCode) : '';
+      const dept = args.department ? normalizeDeptPadded(args.department) : '';
+      const mapItem = (c) => ({
         siren: c.siren,
         companyName: c.nom_complet,
         legalForm: c.nature_juridique,
@@ -220,7 +256,48 @@ server.tool(
         city: c.siege?.libelle_commune || null,
         postalCode: c.siege?.code_postal || null,
         directorsCount: Array.isArray(c.dirigeants) ? c.dirigeants.length : 0,
-      }));
+      });
+
+      const bulkQueries = (args.queries || []).map((x) => x.trim()).filter(Boolean).slice(0, maxPreview);
+      if (bulkQueries.length > 0 && !args.searchQuery) {
+        const items = [];
+        const seen = new Set();
+        for (const qItem of bulkQueries) {
+          const digitsOnly = qItem.replace(/\s+/g, '');
+          const expectedSiren = /^\d{9}$/.test(digitsOnly)
+            ? digitsOnly
+            : /^\d{14}$/.test(digitsOnly)
+              ? digitsOnly.slice(0, 9)
+              : null;
+          const params = new URLSearchParams({ q: qItem, per_page: '1' });
+          if (naf) params.set('activite_principale', naf);
+          if (dept) params.set('departement', dept);
+          if (args.onlyActive) params.set('etat_administratif', 'A');
+          const data = await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${params.toString()}`);
+          const first = (data.results || [])[0];
+          if (first && (!expectedSiren || String(first.siren ?? '').trim() === expectedSiren) && !seen.has(first.siren)) {
+            seen.add(first.siren);
+            items.push(mapItem(first));
+          }
+        }
+        return jsonResponse({
+          mode: 'free_preview',
+          note: 'Set APIFY_TOKEN for bulk SIREN enrichment, full RNE director parsing, financial ratios, and up to 2,000 results ($2.001/1k).',
+          count: items.length,
+          items,
+        });
+      }
+
+      const q = args.searchQuery || '';
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (naf) params.set('activite_principale', naf);
+      if (dept) params.set('departement', dept);
+      if (args.onlyActive) params.set('etat_administratif', 'A');
+      params.set('per_page', String(maxPreview));
+      if (!q && !naf && !dept) params.set('q', 'Mistral AI');
+      const data = await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${params.toString()}`);
+      const items = (data.results || []).map(mapItem);
       return jsonResponse({
         mode: 'free_preview',
         note: 'Set APIFY_TOKEN for bulk SIREN enrichment, full RNE director parsing, financial ratios, and up to 2,000 results ($2.001/1k).',
@@ -246,6 +323,7 @@ server.tool(
     maxResults: z.number().int().min(1).max(5000).default(10).describe('Maximum filings to return (capped at 5 in no-token preview mode).'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(0.5).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (getApifyToken()) {
@@ -253,13 +331,23 @@ server.tool(
         return jsonResponse(await runApifyActor('bodacc-fr-insolvency-radar', actorInput, maxTotalChargeUsd));
       }
       const limit = Math.min(args.maxResults, 5);
-      const clauses = [];
-      if (args.family === 'collective') clauses.push(`familleavis="collective"`);
-      if (args.departments?.length) {
-        clauses.push(`(${args.departments.map((d) => `numerodepartement="${d.replace(/"/g, '')}"`).join(' OR ')})`);
+      const clauses = [`dateparution>="${isoDateDaysAgo(args.daysBack ?? 14)}"`];
+      if (args.family && args.family !== 'all') {
+        clauses.push(`familleavis="${sanitizeOds(args.family)}"`);
+      }
+      if (args.family === 'collective' && args.excludeClosures !== false) {
+        clauses.push(`NOT search(jugement,"clôture")`);
+      }
+      const depts = (args.departments || []).map(normalizeDeptPadded).filter(Boolean);
+      if (depts.length) {
+        clauses.push(`numerodepartement IN (${depts.map((d) => `"${d}"`).join(',')})`);
+      }
+      const kws = (args.keywords || []).map(sanitizeOds).filter(Boolean);
+      if (kws.length) {
+        clauses.push(`(${kws.map((k) => `(search(commercant,"${k}") OR search(listepersonnes,"${k}") OR search(jugement,"${k}"))`).join(' OR ')})`);
       }
       const where = clauses.length ? `&where=${encodeURIComponent(clauses.join(' AND '))}` : '';
-      const data = await fetchJson(`https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/records?limit=${limit}&order_by=dateparution%20desc${where}`);
+      const data = await fetchJson(`https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/records?limit=${limit}&order_by=${encodeURIComponent('dateparution DESC, id ASC')}${where}`);
       const items = (data.results || []).map((r) => ({
         id: r.id,
         publicationDate: r.dateparution,
@@ -296,6 +384,7 @@ server.tool(
     maxResults: z.number().int().min(1).max(5000).default(10).describe('Maximum notices to return (capped at 5 in no-token preview mode).'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(0.5).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (getApifyToken()) {
@@ -303,12 +392,27 @@ server.tool(
         return jsonResponse(await runApifyActor('boamp-fr-public-tenders', actorInput, maxTotalChargeUsd));
       }
       const limit = Math.min(args.maxResults, 5);
-      const clauses = [];
-      if (args.keywords?.length) {
-        clauses.push(`(${args.keywords.map((k) => `search(objet,"${k.replace(/"/g, '')}")`).join(' OR ')})`);
+      const clauses = [`dateparution>="${isoDateDaysAgo(args.daysBack ?? 14)}"`];
+      if (args.noticeType && args.noticeType !== 'ALL') {
+        clauses.push(`nature="${sanitizeOds(args.noticeType)}"`);
+      }
+      if (args.onlyOpenTenders !== false && args.noticeType !== 'ATTRIBUTION') {
+        clauses.push(`datelimitereponse>="${new Date().toISOString().slice(0, 10)}"`);
+      }
+      const depts = (args.departments || []).map(normalizeDeptBoamp).filter(Boolean);
+      if (depts.length) {
+        clauses.push(`(${depts.map((d) => `code_departement="${d}"`).join(' OR ')})`);
+      }
+      const mTypes = (args.marketTypes || []).map((m) => sanitizeOds(m).toUpperCase()).filter(Boolean);
+      if (mTypes.length) {
+        clauses.push(`(${mTypes.map((m) => `type_marche="${m}"`).join(' OR ')})`);
+      }
+      const kws = (args.keywords || []).map(sanitizeOds).filter(Boolean);
+      if (kws.length) {
+        clauses.push(`(${kws.map((k) => `(search(objet,"${k}") OR search(nomacheteur,"${k}"))`).join(' OR ')})`);
       }
       const where = clauses.length ? `&where=${encodeURIComponent(clauses.join(' AND '))}` : '';
-      const data = await fetchJson(`https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records?limit=${limit}&order_by=dateparution%20desc${where}`);
+      const data = await fetchJson(`https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records?limit=${limit}&order_by=${encodeURIComponent('dateparution DESC, idweb ASC')}${where}`);
       const items = (data.results || []).map((r) => ({
         idweb: r.idweb,
         title: r.objet,
@@ -333,7 +437,7 @@ server.tool(
 // 4. DECP
 server.tool(
   'decp_search_contracts',
-  'Track awarded French public contracts (Ministry of Economy DECP v3) with computed estimatedEndDate and daysUntilExpiration for 6-12 month pre-RFP renewal pipelines.',
+  'Track awarded French public contracts (Ministry of Economy DECP 2022+ / decp-2022-marches-valides) with computed estimatedEndDate and daysUntilExpiration for 6-12 month pre-RFP renewal pipelines.',
   {
     cpvPrefix: z.string().optional().describe('CPV code prefix (e.g. "72" for IT services, "45" for construction).'),
     keywords: z.array(z.string()).optional().describe('Keywords in contract subject.'),
@@ -344,6 +448,7 @@ server.tool(
     maxResults: z.number().int().min(1).max(5000).default(25).describe('Maximum contracts to return.'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(1.0).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (!getApifyToken()) {
@@ -371,6 +476,7 @@ server.tool(
     maxResults: z.number().int().min(1).max(5000).default(25).describe('Maximum DPE records to return.'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(1.0).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (!getApifyToken()) {
@@ -398,6 +504,7 @@ server.tool(
     maxItems: z.number().int().min(1).max(5000).default(10).describe('Maximum contractors to return (capped at 5 in no-token preview mode).'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(0.5).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (getApifyToken()) {
@@ -405,8 +512,38 @@ server.tool(
         return jsonResponse(await runApifyActor('ademe-fr-rge-contractors', actorInput, maxTotalChargeUsd));
       }
       const size = Math.min(args.maxItems, 5);
-      const dept = args.departments?.[0] ? `&code_postal_prefix=${encodeURIComponent(args.departments[0])}` : '';
-      const data = await fetchJson(`https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines?size=${size}${dept}`);
+      const qsParts = [];
+      const depts = (args.departments || []).map(normalizeDeptPadded).filter(Boolean);
+      if (depts.length) {
+        const prefixes = [...new Set(depts.map((d) => (d === '2A' || d === '2B' ? '20*' : `${d}*`)))];
+        qsParts.push(prefixes.length === 1 ? `code_postal:${prefixes[0]}` : `code_postal:(${prefixes.join(' OR ')})`);
+      }
+      if (args.onlyWithEmail !== false) qsParts.push('email:*@*');
+      if (args.onlyWithPhone) qsParts.push('_exists_:telephone');
+      if (args.onlyActiveValid !== false) {
+        qsParts.push(`lien_date_fin:[${new Date().toISOString().slice(0, 10)} TO *]`);
+      }
+      const rawDomains = (args.domains || []).map((d) => String(d || '').trim()).filter(Boolean);
+      if (rawDomains.length) {
+        const domClauses = [];
+        for (const rawDom of rawDomains) {
+          const norm = rawDom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+          const expanded =
+            norm === 'pac'
+              ? ['pompe', 'chaleur']
+              : norm === 'pv' || norm === 'solaire'
+                ? ['photovoltaique']
+                : norm.split(/\s+/).map((t) => t.replace(/[^a-z0-9]/g, '')).filter((t) => t.length >= 2);
+          if (expanded.length) {
+            domClauses.push(
+              `(${expanded.map((t) => `(domaine:*${t}* OR meta_domaine:*${t}* OR nom_qualification:*${t}*)`).join(' AND ')})`,
+            );
+          }
+        }
+        if (domClauses.length) qsParts.push(`(${domClauses.join(' OR ')})`);
+      }
+      const qsParam = qsParts.length ? `&qs=${encodeURIComponent(qsParts.join(' AND '))}` : '';
+      const data = await fetchJson(`https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines?size=${size}${qsParam}`);
       const items = (data.results || []).map((r) => ({
         siret: r.siret,
         companyName: r.nom_entreprise,
@@ -442,6 +579,7 @@ server.tool(
     maxItems: z.number().int().min(1).max(2000).default(25).describe('Maximum notices to return.'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(1.0).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (!getApifyToken()) {
@@ -466,9 +604,11 @@ server.tool(
     minFounderAge: z.number().int().min(0).max(99).default(58).describe('Minimum principal director age.'),
     departments: z.array(z.string()).optional().describe('French department codes (e.g. ["75", "92", "69"]).'),
     nafPrefixes: z.array(z.string()).optional().describe('NAF code prefixes (e.g. ["62", "43"]).'),
+    includeLargeEnterprises: z.boolean().default(false).describe('Include Large Enterprises (GE) in addition to PME/ETI.'),
     maxItems: z.number().int().min(1).max(500).default(25).describe('Maximum SMEs to return.'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(1.5).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (!getApifyToken()) {
@@ -497,6 +637,7 @@ server.tool(
     maxItems: z.number().int().min(1).max(3000).default(25).describe('Maximum records to return.'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(1.0).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (!getApifyToken()) {
@@ -523,6 +664,7 @@ server.tool(
     maxItems: z.number().int().min(1).max(5000).default(10).describe('Maximum organizations to return (capped at 5 in no-token preview mode).'),
     maxTotalChargeUsd: z.number().min(0.05).max(25).default(0.5).describe('Hard USD spend cap when calling Apify Actor.'),
   },
+  TOOL_ANNOTATIONS,
   async (args) => {
     try {
       if (getApifyToken()) {
@@ -530,20 +672,39 @@ server.tool(
         return jsonResponse(await runApifyActor('fr-qualiopi-training-leads', actorInput, maxTotalChargeUsd));
       }
       const limit = Math.min(args.maxItems, 5);
+      const certMap = {
+        AF: 'certifications_actionsdeformation',
+        BC: 'certifications_bilansdecompetences',
+        VAE: 'certifications_vae',
+        APP: 'certifications_actionsdeformationparapprentissage',
+      };
       const clauses = [];
-      if (args.onlyQualiopiCertified) clauses.push(`certifications_actions_de_formation="true"`);
-      if (args.departments?.length) {
-        clauses.push(`(${args.departments.map((d) => `adressephysiqueorganismeformation_codepostal like "${d.replace(/"/g, '')}*"`).join(' OR ')})`);
+      if (args.certificationTypes?.length) {
+        clauses.push(`(${args.certificationTypes.map((c) => `${certMap[c]}="true"`).join(' OR ')})`);
+      } else if (args.onlyQualiopiCertified) {
+        clauses.push(`certifications_actionsdeformation="true"`);
+      }
+      const depts = (args.departments || []).map(normalizeDeptPadded).filter(Boolean);
+      if (depts.length) {
+        clauses.push(`(${depts.map((d) => `dep_code="${d}"`).join(' OR ')})`);
+      }
+      const kws = (args.keywords || []).map(sanitizeOds).filter(Boolean);
+      if (kws.length) {
+        clauses.push(`(${kws.map((k) => `(search(denomination,"${k}") OR search(toutes_specialites,"${k}"))`).join(' OR ')})`);
+      }
+      if (args.minTrainees > 0) {
+        clauses.push(`informationsdeclarees_nbstagiaires>=${args.minTrainees}`);
       }
       const where = clauses.length ? `&where=${encodeURIComponent(clauses.join(' AND '))}` : '';
-      const data = await fetchJson(`https://dgefp.opendatasoft.com/api/explore/v2.1/catalog/datasets/liste-publique-des-of-v2/records?limit=${limit}${where}`);
+      const data = await fetchJson(`https://dgefp.opendatasoft.com/api/explore/v2.1/catalog/datasets/liste-publique-des-of-v2/records?limit=${limit}&order_by=${encodeURIComponent('informationsdeclarees_nbstagiaires DESC, numerodeclarationactivite ASC')}${where}`);
       const items = (data.results || []).map((r) => ({
         nda: r.numerodeclarationactivite,
         siren: r.siren,
         name: r.denomination,
         city: r.adressephysiqueorganismeformation_ville,
         postalCode: r.adressephysiqueorganismeformation_codepostal,
-        qualiopiAF: r.certifications_actions_de_formation,
+        department: r.dep_code,
+        qualiopiAF: r.certifications_actionsdeformation,
         traineesCount: r.informationsdeclarees_nbstagiaires,
       }));
       return jsonResponse({

@@ -1,6 +1,6 @@
 {
   "name": "govdata-api-mcp-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Standalone MCP server wrapping 10 live zero-proxy France & EU Government Open Data APIs (EU TED, BODACC, BOAMP, SIRENE/RNE, DECP, INPI M&A, ADEME DPE/RGE, DVF/BDNB, Qualiopi).",
   "type": "module",
   "license": "MIT",

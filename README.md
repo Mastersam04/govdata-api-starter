@@ -9,13 +9,14 @@
 Standalone **Model Context Protocol (MCP) Server** (`mcp-server/index.js` + `Dockerfile`), **n8n workflow blueprints**, **Python (`apify-client`)**, and **cURL** templates for **[GovData API](https://govdata-api.com)** — **10 live (`HTTP 200`)** lightweight (`256 MB` RAM), zero-proxy, Pay-Per-Event Apify Actors (`$2–$5 / 1,000` records) wrapping official French and European government Open Data APIs.
 
 - **Official Catalog & Docs:** https://govdata-api.com
+- **Hosted Remote MCP Endpoint (Streamable HTTP, `v1.1.0`):** `https://govdata-api.com/mcp` (zero-key live preview on 5 registries + full batch runs across all 10 Actors with `Authorization: Bearer YOUR_APIFY_TOKEN`)
 - **Official MCP Registry:** `com.govdata-api/open-data` ([Registry JSON](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.govdata-api) · [Glama Remote Connector](https://glama.ai/mcp/connectors/com.govdata-api/open-data))
 - **Apify Store Profile (`10/10` Live):** https://apify.com/govdata-api
 - **Support & Custom Integrations:** [support@govdata-api.com](mailto:support@govdata-api.com)
 
 ---
 
-## Quick Run — Standalone Local / Docker MCP Server (11 Tools)
+## Quick Run — Standalone Local / Docker MCP Server (`v1.1.0`, 11 Tools)
 
 This repository includes a self-contained Node.js stdio MCP server (`mcp-server/index.js`) with a root `Dockerfile` and `glama.json`. It exposes **11 typed MCP tools** (`list_govdata_actors` + 10 Open Data tools) and supports **two modes**:
 - **Zero-key preview mode** (no `APIFY_TOKEN` required): instant catalog discovery + live public Open Data previews (up to 5 results) on SIRENE, BODACC, BOAMP, ADEME RGE, and Qualiopi.
@@ -51,7 +52,7 @@ docker run -i --rm -e APIFY_TOKEN="apify_api_..." govdata-api-mcp
 | 1 | **[BODACC Insolvency & Legal Events Radar](https://apify.com/govdata-api/bodacc-fr-insolvency-radar)** (`govdata-api/bodacc-fr-insolvency-radar`) | [Paris & IDF Liquidations](https://apify.com/govdata-api/bodacc-fr-insolvency-radar/examples/fr-bodacc-paris-idf-liquidations) | DILA / BODACC (51M+ filings) | `$0.001` start + `$0.003`/item (`$3.001 / 1k`) |
 | 2 | **[BOAMP Open Public Tenders](https://apify.com/govdata-api/boamp-fr-public-tenders)** (`govdata-api/boamp-fr-public-tenders`) | [IT & Software Open Tenders](https://apify.com/govdata-api/boamp-fr-public-tenders/examples/fr-boamp-it-software-tenders) | DILA / BOAMP (1.7M+ notices) | `$0.001` start + `$0.003`/item (`$3.001 / 1k`) |
 | 3 | **[SIRENE & RNE Company Enricher](https://apify.com/govdata-api/sirene-fr-company-enricher)** (`govdata-api/sirene-fr-company-enricher`) | [Paris Tech Companies](https://apify.com/govdata-api/sirene-fr-company-enricher/examples/fr-sirene-paris-tech-companies) | DINUM / INSEE SIRENE + INPI RNE | `$0.001` start + `$0.002`/item (`$2.001 / 1k`) |
-| 4 | **[DECP Awarded Public Contracts & Renewals](https://apify.com/govdata-api/decp-fr-awarded-contracts)** (`govdata-api/decp-fr-awarded-contracts`) | [IT Contract Renewals](https://apify.com/govdata-api/decp-fr-awarded-contracts/examples/fr-decp-it-contract-renewals) | Ministry of Economy (DECP v3) | `$0.001` start + `$0.004`/item (`$4.001 / 1k`) |
+| 4 | **[DECP Awarded Public Contracts & Renewals](https://apify.com/govdata-api/decp-fr-awarded-contracts)** (`govdata-api/decp-fr-awarded-contracts`) | [IT Contract Renewals](https://apify.com/govdata-api/decp-fr-awarded-contracts/examples/fr-decp-it-contract-renewals) | Ministry of Economy (DECP 2022+) | `$0.001` start + `$0.004`/item (`$4.001 / 1k`) |
 | 5 | **[ADEME DPE Energy Audit Leads (F/G)](https://apify.com/govdata-api/ademe-fr-dpe-energy-leads)** (`govdata-api/ademe-fr-dpe-energy-leads`) | [Paris F/G Thermal Sieves](https://apify.com/govdata-api/ademe-fr-dpe-energy-leads/examples/fr-ademe-dpe-fg-paris-leads) | ADEME (`dpe03existant`) | `$0.001` start + `$0.003`/item (`$3.001 / 1k`) |
 
 ### Wave 2 — EU Procurement, M&A, Energy, Real Estate & Training (`5/5` Live + Public Task Examples)
@@ -136,14 +137,29 @@ Or via the included `Dockerfile`:
 }
 ```
 
-### Option B — Hosted Remote MCP (Streamable HTTP, No Local Runtime)
+### Option B — Hosted Remote MCP (`https://govdata-api.com/mcp`, Streamable HTTP, No Local Runtime)
 
-Registered in the Official MCP Registry (`com.govdata-api/open-data`) and indexed on [Glama Remote Connectors](https://glama.ai/mcp/connectors/com.govdata-api/open-data):
+Registered in the Official MCP Registry (`com.govdata-api/open-data`) and indexed on [Glama Remote Connectors](https://glama.ai/mcp/connectors/com.govdata-api/open-data). Supports zero-key live previews (omit `headers`) or full Apify batch mode across all 10 Actors with `Authorization: Bearer YOUR_APIFY_API_TOKEN`:
 
 ```json
 {
   "mcpServers": {
     "govdata-api": {
+      "url": "https://govdata-api.com/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_APIFY_API_TOKEN"
+      }
+    }
+  }
+}
+```
+
+### Option C — Hosted Apify MCP Server (Direct Actor Endpoint)
+
+```json
+{
+  "mcpServers": {
+    "govdata-api-apify": {
       "url": "https://mcp.apify.com/?actors=govdata-api/bodacc-fr-insolvency-radar,govdata-api/boamp-fr-public-tenders,govdata-api/sirene-fr-company-enricher,govdata-api/decp-fr-awarded-contracts,govdata-api/ademe-fr-dpe-energy-leads,govdata-api/ademe-fr-rge-contractors,govdata-api/eu-ted-public-tenders,govdata-api/fr-ma-transmission-financials,govdata-api/fr-dvf-bdnb-property-intel,govdata-api/fr-qualiopi-training-leads",
       "headers": {
         "Authorization": "Bearer YOUR_APIFY_API_TOKEN"
@@ -284,7 +300,7 @@ Every parameter name below matches each Actor's `.actor/input_schema.json`:
 | `govdata-api/ademe-fr-dpe-energy-leads` | `dpeGrades` (`string[]`, default `["F", "G"]`), `departments` (`string[]`), `postalCodes` (`string[]`), `buildingType` (`"all" \| "maison" \| "appartement" \| "immeuble"`), `heatingFuel` (`string`), `minSurfaceSqm` (`integer`), `maxResults` (`1–5000`) |
 | `govdata-api/ademe-fr-rge-contractors` | `departments` (`string[]`), `domains` (`string[]`), `onlyWithEmail` (`boolean`), `onlyWithPhone` (`boolean`), `onlyActiveValid` (`boolean`), `deduplicateBySiret` (`boolean`), `maxItems` (`1–5000`) |
 | `govdata-api/eu-ted-public-tenders` | `countries` (`string[]` ISO3 e.g. `["FRA","DEU","BEL"]`), `keywords` (`string[]`), `cpvPrefixes` (`string[]`), `publishedSinceDays` (`1–365`), `onlyOpenDeadlines` (`boolean`), `maxItems` (`1–2000`) |
-| `govdata-api/fr-ma-transmission-financials` | `minRevenueEur` (`integer`), `maxRevenueEur` (`integer`), `minNetIncomeEur` (`integer`), `minFounderAge` (`0–99`), `departments` (`string[]`), `nafPrefixes` (`string[]`), `maxItems` (`1–500`) |
+| `govdata-api/fr-ma-transmission-financials` | `minRevenueEur` (`integer`), `maxRevenueEur` (`integer`), `minNetIncomeEur` (`integer`), `minFounderAge` (`0–99`), `departments` (`string[]`), `nafPrefixes` (`string[]`), `includeLargeEnterprises` (`boolean`), `maxItems` (`1–500`) |
 | `govdata-api/fr-dvf-bdnb-property-intel` | `mode` (`"dvf" \| "bdnb" \| "both"`), `departmentCode` (`string`), `postalCodes` (`string[]`), `propertyTypes` (`string[]`), `minPriceEur` (`integer`), `maxPriceEur` (`integer`), `minSurfaceM2` (`integer`), `maxItems` (`1–3000`) |
 | `govdata-api/fr-qualiopi-training-leads` | `onlyQualiopiCertified` (`boolean`), `certificationTypes` (`string[]` e.g. `["AF","BC","VAE","APP"]`), `departments` (`string[]`), `keywords` (`string[]`), `minTrainees` (`integer`), `maxItems` (`1–5000`) |
 
@@ -300,7 +316,7 @@ Every parameter name below matches each Actor's `.actor/input_schema.json`:
 
 All underlying public records are queried live from official public Open Data APIs under their respective statutory reuse licenses:
 
-- **French Public Open Data APIs** (BODACC, BOAMP, SIRENE/RNE, DECP v3, ADEME DPE & RGE, DGFiP DVF, CSTB BDNB, DGEFP Qualiopi): reused under **[Licence Ouverte / Open Licence 2.0 (Etalab)](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)**.
+- **French Public Open Data APIs** (BODACC, BOAMP, SIRENE/RNE, DECP 2022+, ADEME DPE & RGE, DGFiP DVF, CSTB BDNB, DGEFP Qualiopi): reused under **[Licence Ouverte / Open Licence 2.0 (Etalab)](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)**.
 - **European Union Procurement Data (EU TED v3)**: reused under **[European Commission Decision 2011/833/EU](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32011D0833)** (Publications Office of the European Union).
 
 Users are solely responsible for complying with **GDPR** and applicable local regulations when storing or processing retrieved records (including honoring INSEE RGPD diffusion flags such as `diffusionStatus` and `commercialOptOut` returned by `sirene-fr-company-enricher`).
